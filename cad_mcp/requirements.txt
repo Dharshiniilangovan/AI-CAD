@@ -1,0 +1,7 @@
+cadquery==2.8.0
+cadquery-ocp==7.9.3.1.1
+mcp==2.4.0
+boto3==1.45.5
+pydantic==2.14.4
+httpx==0.29.0
+pytest==9.2.0

@@ -1,0 +1,39 @@
+# Design rules. Units: millimetres / degrees unless the key says otherwise.
+wall_thickness_min_mm: 1.0
+draft_angle_min_deg: 1.0
+handle_diameter_mm: {min: 20, max: 35}
+handle_length_mm: {min: 120, max: 200}
+coupling_clearance_mm: {min: 0.1, max: 0.3}
+cavity_margin_min_percent: 10
+# Largest allowed change of a key design metric (volume, min wall, cavity margin, head angle) against
+# the newest earlier version whose latest validation passed; above it the rule FAILS (accept with a
+# regression_override on POST /validate). 20 lets a handle +10 mm (8.5 %) and a wall 1.9 -> 2.2 mm
+# (15.8 %) pass and fails a wall 1.9 -> 0.8 mm (57.9 %). Measured 2026-12-23 on demo1.
+regression_deviation_threshold_percent: 20
+
+# STEP/IGES re-import: largest volume error against the modelled solids.
+roundtrip_volume_error_max_percent: 0.5
+
+# O-ring rules of thumb: EDITABLE ASSUMPTIONS, not a standard. Confirm them with the seal supplier.
+# Squeeze counts the joint clearance: (ring - (groove depth + clearance / 2)) / ring. The minimum is
+# 10, not the more usual 15, because the default design measures 13.3 (a 1.1 mm groove gives 20).
+oring_squeeze_percent: {min: 10, max: 30}
+# Ring cross-section area as a share of the gap it sits in.
+oring_groove_fill_max_percent: 85
+
+# Planner: a reported capability gap whose closest published agent is at least this similar
+# (cosine, 0 to 1) is "likely covered", not confirmed. EDITABLE ASSUMPTION, measured with
+# nomic-embed-text on the six seeded agents: real gaps scored up to 0.718, covered work from 0.748.
+# Measure again when agents are added.
+planner_gap_similarity_threshold: 0.73
+
+# Agent Factory. Policy: true = a factory-made agent waits for human sign-off before it is published;
+# false = it is published as soon as it passes its auto-test ("auto-approved under policy").
+agent_factory_require_signoff: true
+# Duplicate-capability check on a gap, before any agent is drafted (cosine, 0 to 1, against every
+# draft, testing and published agent version). At or above agent_factory_duplicate_similarity it is a
+# duplicate; from agent_factory_judge_min_similarity up to that an LLM judge decides; below it is new.
+# EDITABLE ASSUMPTIONS, measured with nomic-embed-text on the six seeded agents: duplicates scored 0.693
+# to 0.912 (plain ones 0.809 and up), new gaps 0.566 to 0.702. Measure again whenever agents change.
+agent_factory_duplicate_similarity: 0.80
+agent_factory_judge_min_similarity: 0.60

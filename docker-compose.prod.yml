@@ -1,0 +1,197 @@
+# Local production stack. Separate from the dev stack (docker-compose.yml): own project name, own
+# volumes, no source mounts, no --reload, healthchecks everywhere, databases on 127.0.0.1 only.
+#
+#   cp .env.production.example .env.production   # then set real passwords
+#   make prod-up                                  # docker compose -f docker-compose.prod.yml --env-file .env.production up -d --build
+#
+# Credentials come from the --env-file. The `preflight` service refuses to let anything start while
+# a password is missing, still a dev default or still the CHANGE_ME placeholder.
+# Ollama runs on the host (make pull-models), as in dev.
+
+name: ai-cad-prod
+
+x-restart: &restart
+  restart: unless-stopped
+
+services:
+  preflight:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in the env file (see .env.production.example)}
+      NEO4J_PASSWORD: ${NEO4J_PASSWORD:?set NEO4J_PASSWORD in the env file (see .env.production.example)}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?set MINIO_ROOT_PASSWORD in the env file (see .env.production.example)}
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        bad=0
+        refuse() { echo "preflight: REFUSING TO START: $$1" >&2; bad=1; }
+        case "$$POSTGRES_PASSWORD" in aicad|CHANGE_ME*) refuse "POSTGRES_PASSWORD is the dev default or the placeholder";; esac
+        case "$$NEO4J_PASSWORD" in aicad-graph-123|CHANGE_ME*) refuse "NEO4J_PASSWORD is the dev default or the placeholder";; esac
+        case "$$MINIO_ROOT_PASSWORD" in aicad-secret-123|CHANGE_ME*) refuse "MINIO_ROOT_PASSWORD is the dev default or the placeholder";; esac
+        printf '%s' "$$POSTGRES_PASSWORD" | grep -Eq '^[A-Za-z0-9._~-]+$$' || refuse "POSTGRES_PASSWORD must be URL-safe (letters, digits, . _ ~ -): it goes into DATABASE_URL"
+        [ $${#NEO4J_PASSWORD} -ge 8 ] || refuse "NEO4J_PASSWORD needs at least 8 characters"
+        [ $${#MINIO_ROOT_PASSWORD} -ge 8 ] || refuse "MINIO_ROOT_PASSWORD needs at least 8 characters"
+        [ "$$bad" = 0 ] && echo "preflight: credentials ok"
+        exit $$bad
+
+  postgres:
+    <<: *restart
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-aicad}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-aicad}
+    ports:
+      - "127.0.0.1:${PROD_POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    depends_on:
+      preflight:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-aicad} -d ${POSTGRES_DB:-aicad}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  neo4j:
+    <<: *restart
+    image: neo4j:5-community
+    environment:
+      NEO4J_AUTH: neo4j/${NEO4J_PASSWORD:?set NEO4J_PASSWORD}
+    ports:
+      - "127.0.0.1:${PROD_NEO4J_HTTP_PORT:-7475}:7474"
+      - "127.0.0.1:${PROD_NEO4J_BOLT_PORT:-7688}:7687"
+    volumes:
+      - neo4jdata:/data
+    depends_on:
+      preflight:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "cypher-shell -u neo4j -p '${NEO4J_PASSWORD}' 'RETURN 1' > /dev/null 2>&1"]
+      interval: 10s
+      timeout: 10s
+      retries: 15
+      start_period: 30s
+
+  minio:
+    <<: *restart
+    image: pgsty/minio:latest
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-aicad-prod}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?set MINIO_ROOT_PASSWORD}
+    ports:
+      - "127.0.0.1:${PROD_MINIO_PORT:-9002}:9000"
+      - "127.0.0.1:${PROD_MINIO_CONSOLE_PORT:-9003}:9001"
+    volumes:
+      - miniodata:/data
+    depends_on:
+      preflight:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:9000/minio/health/live"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  backend:
+    <<: *restart
+    build: ./backend
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-aicad}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-aicad}
+      NEO4J_URI: bolt://neo4j:7687
+      NEO4J_USER: neo4j
+      NEO4J_PASSWORD: ${NEO4J_PASSWORD}
+      MINIO_ENDPOINT: http://minio:9000
+      MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:-aicad-prod}
+      MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD}
+      MINIO_BUCKET: ${MINIO_BUCKET:-cad-artifacts}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      PLANNER_MODEL: ${PLANNER_MODEL:-qwen3:8b}
+      WORKER_MODEL: ${WORKER_MODEL:-qwen3:4b}
+      EMBED_MODEL: ${EMBED_MODEL:-nomic-embed-text}
+      RULES_PATH: /config/rules.yaml
+      # The browser reaches the API through nginx on the same origin; this only matters for
+      # direct cross-origin calls.
+      CORS_ORIGINS: http://localhost:${PROD_HTTP_PORT:-8080}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      # Configuration, not source: rules can be edited without rebuilding the image.
+      - ./config:/config:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      neo4j:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    # One process, no --reload: run recovery and the run executor live in this process. The seed is
+    # idempotent; if it fails (e.g. Ollama is down) the API still starts and the next start retries.
+    command:
+      - sh
+      - -c
+      - |
+        alembic upgrade head || exit 1
+        python -m app.seed || echo "WARNING: seed failed (see above); the API starts anyway and the next start retries it" >&2
+        exec uvicorn app.main:app --host 0.0.0.0 --port 8000
+    healthcheck:
+      # 200 from /health with Postgres reachable. Ollama is not required here: it runs on the host
+      # and /health reports it as a component.
+      test:
+        - CMD
+        - python
+        - -c
+        - "import json, urllib.request as r; d = json.load(r.urlopen('http://127.0.0.1:8000/health', timeout=8)); raise SystemExit(0 if d['components']['postgres']['ok'] else 1)"
+      interval: 10s
+      timeout: 15s
+      retries: 10
+      start_period: 120s
+
+  cad-mcp:
+    <<: *restart
+    build: ./cad_mcp
+    environment:
+      MINIO_ENDPOINT: http://minio:9000
+      MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:-aicad-prod}
+      MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD}
+      MINIO_BUCKET: ${MINIO_BUCKET:-cad-artifacts}
+      MCP_PORT: "8001"
+      BACKEND_URL: http://backend:8000
+    depends_on:
+      minio:
+        condition: service_healthy
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request as r; r.urlopen('http://127.0.0.1:8001/health', timeout=3)"
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  frontend:
+    <<: *restart
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.prod
+    ports:
+      - "${PROD_HTTP_PORT:-8080}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1/ || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  pgdata:
+  neo4jdata:
+  miniodata:

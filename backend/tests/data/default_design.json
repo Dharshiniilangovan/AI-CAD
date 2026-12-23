@@ -1,0 +1,362 @@
+{
+ "features": [
+  {
+   "metrics": {
+    "grip_diameter_mm": 26.0,
+    "length_mm": 150.0,
+    "measured_draft_angle_deg": 1.5,
+    "min_wall_at_z_mm": 12.0419,
+    "min_wall_thickness_mm": 1.6
+   },
+   "name": "handle",
+   "parameters": {
+    "draft_angle_deg": 1.5,
+    "end_cap_length_mm": 12,
+    "grip_diameter_mm": 26,
+    "length_mm": 150,
+    "wall_thickness_mm": 1.6
+   },
+   "type": "handle"
+  },
+  {
+   "metrics": {},
+   "name": "neck",
+   "parameters": {
+    "diameter_mm": 12,
+    "length_mm": 30
+   },
+   "type": "neck"
+  },
+  {
+   "metrics": {
+    "head_angle_deg": 10.0
+   },
+   "name": "boss",
+   "parameters": {
+    "boss_diameter_mm": 12,
+    "boss_length_mm": 14,
+    "head_angle_deg": 10
+   },
+   "type": "boss"
+  },
+  {
+   "metrics": {
+    "diametral_clearance_mm": 0.2,
+    "socket_diameter_mm": 5.2,
+    "stem_diameter_mm": 5.0
+   },
+   "name": "socket",
+   "parameters": {
+    "socket_clearance_mm": 0.2,
+    "socket_depth_mm": 12,
+    "stem_diameter_mm": 5.0
+   },
+   "type": "socket"
+  },
+  {
+   "metrics": {
+    "cavity_diameter_mm": 17.0,
+    "cavity_length_mm": 93.0,
+    "cavity_volume_mm3": 21109.1464,
+    "envelope_volume_mm3": 18095.5737,
+    "fits_inside_body": true,
+    "hollow_volume_mm3": 41043.5046,
+    "margin_percent": 16.6536
+   },
+   "name": "cavity",
+   "parameters": {
+    "axial_clearance_mm": 3.0,
+    "envelope_diameter_mm": 16,
+    "envelope_length_mm": 90,
+    "radial_clearance_mm": 0.5
+   },
+   "type": "cavity"
+  },
+  {
+   "metrics": {
+    "bbox_mm": [
+     25.8983,
+     25.8983,
+     12.0
+    ],
+    "is_valid": true,
+    "solid_count": 1,
+    "volume_mm3": 6135.1986
+   },
+   "name": "end_cap",
+   "parameters": {
+    "length_mm": 12
+   },
+   "type": "end_cap"
+  },
+  {
+   "metrics": {
+    "bbox_mm": [
+     12.0,
+     13.3472,
+     40.521
+    ],
+    "is_valid": true,
+    "solid_count": 1,
+    "volume_mm3": 2677.4969
+   },
+   "name": "brush_head",
+   "parameters": {
+    "length_mm": 28,
+    "stem_diameter_mm": 5.0,
+    "stem_length_mm": 12,
+    "thickness_mm": 8,
+    "width_mm": 12
+   },
+   "type": "brush_head"
+  },
+  {
+   "metrics": {
+    "groove_depth_mm": 1.2,
+    "groove_width_mm": 2.0
+   },
+   "name": "end_cap_o_ring_groove",
+   "parameters": {
+    "groove_depth_mm": 1.2,
+    "groove_width_mm": 2.0,
+    "o_ring_cross_section_mm": 1.5
+   },
+   "type": "seal_groove"
+  },
+  {
+   "metrics": {
+    "groove_depth_mm": 1.2,
+    "groove_width_mm": 2.0
+   },
+   "name": "coupling_shaft_seal_groove",
+   "parameters": {
+    "groove_depth_mm": 1.2,
+    "groove_width_mm": 2.0,
+    "o_ring_cross_section_mm": 1.5
+   },
+   "type": "seal_groove"
+  }
+ ],
+ "mates": [
+  {
+   "a": "brush_head.stem",
+   "b": "handle_body.socket",
+   "clearance_mm": 0.2,
+   "kind": "insert"
+  },
+  {
+   "a": "end_cap.spigot",
+   "b": "handle_body.cavity_opening",
+   "clearance_mm": 0.2,
+   "kind": "insert"
+  },
+  {
+   "a": "end_cap.o_ring_groove",
+   "b": "handle_body.cavity_opening",
+   "clearance_mm": 0.2,
+   "kind": "seal"
+  },
+  {
+   "a": "handle_body.shaft_seal_groove",
+   "b": "brush_head.stem",
+   "clearance_mm": 0.2,
+   "kind": "seal"
+  }
+ ],
+ "metrics": {
+  "assembly": {
+   "method": {
+    "overall_bbox_mm": "measured",
+    "total_volume_mm3": "measured"
+   },
+   "overall_bbox_mm": [
+    29.9279,
+    29.9279,
+    222.0565
+   ],
+   "total_volume_mm3": 49912.6071
+  },
+  "cavity": {
+   "cavity_diameter_mm": 17.0,
+   "cavity_length_mm": 93.0,
+   "cavity_volume_mm3": 21109.1464,
+   "envelope_volume_mm3": 18095.5737,
+   "fits_inside_body": true,
+   "hollow_volume_mm3": 41043.5046,
+   "margin_percent": 16.6536,
+   "method": {
+    "cavity_diameter_mm": "measured",
+    "cavity_length_mm": "measured",
+    "cavity_volume_mm3": "measured",
+    "envelope_volume_mm3": "analytic",
+    "fits_inside_body": "measured",
+    "hollow_volume_mm3": "measured",
+    "margin_percent": "analytic"
+   }
+  },
+  "coupling": {
+   "diametral_clearance_mm": 0.2,
+   "method": {
+    "diametral_clearance_mm": "measured",
+    "socket_diameter_mm": "measured",
+    "stem_diameter_mm": "measured"
+   },
+   "socket_diameter_mm": 5.2,
+   "stem_diameter_mm": 5.0
+  },
+  "handle": {
+   "grip_diameter_mm": 26.0,
+   "length_mm": 150.0,
+   "measured_draft_angle_deg": 1.5,
+   "method": {
+    "grip_diameter_mm": "measured",
+    "length_mm": "measured",
+    "measured_draft_angle_deg": "measured",
+    "min_wall_at_z_mm": "measured",
+    "min_wall_thickness_mm": "measured"
+   },
+   "min_wall_at_z_mm": 12.0419,
+   "min_wall_thickness_mm": 1.6
+  },
+  "head": {
+   "head_angle_deg": 10.0,
+   "method": {
+    "head_angle_deg": "measured"
+   }
+  },
+  "parts": {
+   "brush_head": {
+    "bbox_mm": [
+     12.0,
+     13.3472,
+     40.521
+    ],
+    "is_valid": true,
+    "method": {
+     "bbox_mm": "measured",
+     "is_valid": "measured",
+     "solid_count": "measured",
+     "volume_mm3": "measured"
+    },
+    "solid_count": 1,
+    "volume_mm3": 2677.4969
+   },
+   "end_cap": {
+    "bbox_mm": [
+     25.8983,
+     25.8983,
+     12.0
+    ],
+    "is_valid": true,
+    "method": {
+     "bbox_mm": "measured",
+     "is_valid": "measured",
+     "solid_count": "measured",
+     "volume_mm3": "measured"
+    },
+    "solid_count": 1,
+    "volume_mm3": 6135.1986
+   },
+   "handle_body": {
+    "bbox_mm": [
+     29.9279,
+     29.9279,
+     194.8292
+    ],
+    "is_valid": true,
+    "method": {
+     "bbox_mm": "measured",
+     "is_valid": "measured",
+     "solid_count": "measured",
+     "volume_mm3": "measured"
+    },
+    "solid_count": 1,
+    "volume_mm3": 41099.9115
+   }
+  },
+  "seal": {
+   "method": {
+    "water_ingress_boundaries": "measured"
+   },
+   "water_ingress_boundaries": [
+    {
+     "groove_depth_mm": 1.2,
+     "groove_present": true,
+     "groove_width_mm": 2.0,
+     "name": "end_cap_joint"
+    },
+    {
+     "groove_depth_mm": 1.2,
+     "groove_present": true,
+     "groove_width_mm": 2.0,
+     "name": "coupling_shaft"
+    }
+   ]
+  },
+  "undercuts": [
+   {
+    "feature": "end_cap_o_ring_groove",
+    "justified": true,
+    "reason": "o-ring seal groove"
+   },
+   {
+    "feature": "coupling_shaft_seal_groove",
+    "justified": true,
+    "reason": "o-ring seal groove"
+   }
+  ]
+ },
+ "roundtrip": {
+  "iges": {
+   "ok": true,
+   "solids": 3,
+   "volume_error_percent": 0.0
+  },
+  "step": {
+   "ok": true,
+   "solids": 3,
+   "volume_error_percent": 0.0
+  }
+ },
+ "spec": {
+  "brush_head": {
+   "length_mm": 28.0,
+   "stem_length_mm": 12.0,
+   "thickness_mm": 8.0,
+   "width_mm": 12.0
+  },
+  "cavity": {
+   "axial_clearance_mm": 3.0,
+   "envelope_diameter_mm": 16.0,
+   "envelope_length_mm": 90.0,
+   "radial_clearance_mm": 0.5
+  },
+  "handle": {
+   "draft_angle_deg": 1.5,
+   "end_cap_length_mm": 12.0,
+   "grip_diameter_mm": 26.0,
+   "length_mm": 150.0,
+   "wall_thickness_mm": 1.6
+  },
+  "head_coupling": {
+   "socket_clearance_mm": 0.2,
+   "socket_depth_mm": 12.0,
+   "stem_diameter_mm": 5.0
+  },
+  "neck": {
+   "boss_diameter_mm": 12.0,
+   "boss_length_mm": 14.0,
+   "diameter_mm": 12.0,
+   "head_angle_deg": 10.0,
+   "length_mm": 30.0
+  },
+  "seal": {
+   "groove_at_coupling": true,
+   "groove_at_end_cap": true,
+   "groove_depth_mm": 1.2,
+   "groove_width_mm": 2.0,
+   "ipx7_required": true,
+   "o_ring_cross_section_mm": 1.5
+  }
+ }
+}

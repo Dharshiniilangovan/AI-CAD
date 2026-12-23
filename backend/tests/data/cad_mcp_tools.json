@@ -1,0 +1,1967 @@
+[
+ {
+  "description": "Build and measure handle_body: shell, cavity, neck and boss. Uploads nothing.",
+  "inputSchema": {
+   "properties": {
+    "handle": {
+     "$ref": "#/$defs/HandleSpec"
+    },
+    "neck": {
+     "$ref": "#/$defs/NeckSpec"
+    },
+    "cavity": {
+     "$ref": "#/$defs/CavitySpec"
+    }
+   },
+   "required": [
+    "handle",
+    "neck",
+    "cavity"
+   ],
+   "type": "object",
+   "$defs": {
+    "CavitySpec": {
+     "additionalProperties": false,
+     "properties": {
+      "envelope_diameter_mm": {
+       "default": 16,
+       "description": "Diameter of the battery + motor stack",
+       "exclusiveMinimum": 0,
+       "type": "number"
+      },
+      "envelope_length_mm": {
+       "default": 90,
+       "description": "Length of the battery + motor stack",
+       "exclusiveMinimum": 0,
+       "type": "number"
+      },
+      "radial_clearance_mm": {
+       "default": 0.5,
+       "description": "Clearance around the stack (per side)",
+       "minimum": 0,
+       "type": "number"
+      },
+      "axial_clearance_mm": {
+       "default": 3.0,
+       "description": "Total clearance along the stack",
+       "minimum": 0,
+       "type": "number"
+      }
+     },
+     "title": "CavitySpec",
+     "type": "object"
+    },
+    "HandleSpec": {
+     "additionalProperties": false,
+     "properties": {
+      "length_mm": {
+       "default": 150,
+       "description": "Length of the conical handle, end cap included",
+       "exclusiveMinimum": 0,
+       "type": "number"
+      },
+      "grip_diameter_mm": {
+       "default": 26,
+       "description": "Outer diameter at mid-length",
+       "exclusiveMinimum": 0,
+       "type": "number"
+      },
+      "draft_angle_deg": {
+       "default": 1.5,
+       "description": "Half-angle of the outer cone (widest at the bottom)",
+       "minimum": 0,
+       "type": "number"
+      },
+      "wall_thickness_mm": {
+       "default": 1.6,
+       "description": "Shell wall, measured perpendicular to the outer surface",
+       "exclusiveMinimum": 0,
+       "type": "number"
+      },
+      "end_cap_length_mm": {
+       "default": 12,
+       "description": "Length of the plug closing the bottom opening",
+       "exclusiveMinimum": 0,
+       "type": "number"
+      }
+     },
+     "title": "HandleSpec",
+     "type": "object"
+    },
+    "NeckSpec": {
+     "additionalProperties": false,
+     "properties": {
+      "length_mm": {
+       "default": 30,
+       "description": "Length of the taper between handle and boss",
+       "exclusiveMinimum": 0,
+       "type": "number"
+      },
+      "diameter_mm": {
+       "default": 12,
+       "description": "Diameter at the end of the neck taper",
+       "exclusiveMinimum": 0,
+       "type": "number"
+      },
+      "head_angle_deg": {
+       "default": 10,
+       "description": "Angle between head axis and handle axis (rotation about X)",
+       "exclusiveMaximum": 90,
+       "exclusiveMinimum": -90,
+       "type": "number"
+      },
+      "boss_length_mm": {
+       "default": 14,
+       "description": "Length of the boss that carries the socket",
+       "exclusiveMinimum": 0,
+       "type": "number"
+      },
+      "boss_diameter_mm": {
+       "default": 12,
+       "description": "Outer diameter of the boss",
+       "exclusiveMinimum": 0,
+       "type": "number"
+      }
+     },
+     "title": "NeckSpec",
+     "type": "object"
+    }
+   }
+  },
+  "name": "build_handle",
+  "outputSchema": {
+   "properties": {
+    "assumed_defaults": {
+     "additionalProperties": {
+      "additionalProperties": true,
+      "type": "object"
+     },
+     "description": "Spec sections this tool does not take as input, with the values it used",
+     "type": "object"
+    },
+    "part": {
+     "$ref": "#/$defs/PartMetrics"
+    },
+    "handle": {
+     "$ref": "#/$defs/HandleMetrics"
+    },
+    "cavity": {
+     "$ref": "#/$defs/CavityMetrics"
+    },
+    "features": {
+     "items": {
+      "$ref": "#/$defs/Feature"
+     },
+     "type": "array"
+    }
+   },
+   "required": [
+    "assumed_defaults",
+    "part",
+    "handle",
+    "cavity",
+    "features"
+   ],
+   "type": "object",
+   "$defs": {
+    "CavityMetrics": {
+     "properties": {
+      "cavity_diameter_mm": {
+       "type": "number"
+      },
+      "cavity_length_mm": {
+       "type": "number"
+      },
+      "cavity_volume_mm3": {
+       "type": "number"
+      },
+      "envelope_volume_mm3": {
+       "type": "number"
+      },
+      "margin_percent": {
+       "type": "number"
+      },
+      "fits_inside_body": {
+       "type": "boolean"
+      },
+      "hollow_volume_mm3": {
+       "type": "number"
+      },
+      "method": {
+       "additionalProperties": {
+        "enum": [
+         "measured",
+         "analytic"
+        ],
+        "type": "string"
+       },
+       "type": "object"
+      }
+     },
+     "required": [
+      "cavity_diameter_mm",
+      "cavity_length_mm",
+      "cavity_volume_mm3",
+      "envelope_volume_mm3",
+      "margin_percent",
+      "fits_inside_body",
+      "hollow_volume_mm3",
+      "method"
+     ],
+     "title": "CavityMetrics",
+     "type": "object"
+    },
+    "Feature": {
+     "properties": {
+      "name": {
+       "type": "string"
+      },
+      "type": {
+       "enum": [
+        "handle",
+        "neck",
+        "boss",
+        "socket",
+        "cavity",
+        "end_cap",
+        "brush_head",
+        "seal_groove"
+       ],
+       "type": "string"
+      },
+      "parameters": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "metrics": {
+       "additionalProperties": true,
+       "type": "object"
+      }
+     },
+     "required": [
+      "name",
+      "type",
+      "parameters",
+      "metrics"
+     ],
+     "title": "Feature",
+     "type": "object"
+    },
+    "HandleMetrics": {
+     "properties": {
+      "length_mm": {
+       "type": "number"
+      },
+      "grip_diameter_mm": {
+       "type": "number"
+      },
+      "measured_draft_angle_deg": {
+       "type": "number"
+      },
+      "min_wall_thickness_mm": {
+       "type": "number"
+      },
+      "min_wall_at_z_mm": {
+       "type": "number"
+      },
+      "method": {
+       "additionalProperties": {
+        "enum": [
+         "measured",
+         "analytic"
+        ],
+        "type": "string"
+       },
+       "type": "object"
+      }
+     },
+     "required": [
+      "length_mm",
+      "grip_diameter_mm",
+      "measured_draft_angle_deg",
+      "min_wall_thickness_mm",
+      "min_wall_at_z_mm",
+      "method"
+     ],
+     "title": "HandleMetrics",
+     "type": "object"
+    },
+    "PartMetrics": {
+     "properties": {
+      "volume_mm3": {
+       "type": "number"
+      },
+      "bbox_mm": {
+       "items": {
+        "type": "number"
+       },
+       "type": "array"
+      },
+      "solid_count": {
+       "type": "integer"
+      },
+      "is_valid": {
+       "type": "boolean"
+      },
+      "method": {
+       "additionalProperties": {
+        "enum": [
+         "measured",
+         "analytic"
+        ],
+        "type": "string"
+       },
+       "type": "object"
+      }
+     },
+     "required": [
+      "volume_mm3",
+      "bbox_mm",
+      "solid_count",
+      "is_valid",
+      "method"
+     ],
+     "title": "PartMetrics",
+     "type": "object"
+    }
+   },
+   "title": "HandleResult"
+  }
+ },
+ {
+  "description": "Build the socket and brush head; measure clearance, head angle and the mate.",
+  "inputSchema": {
+   "properties": {
+    "head_coupling": {
+     "$ref": "#/$defs/HeadCouplingSpec"
+    },
+    "brush_head": {
+     "$ref": "#/$defs/BrushHeadSpec"
+    },
+    "neck": {
+     "$ref": "#/$defs/NeckSpec"
+    }
+   },
+   "required": [
+    "head_coupling",
+    "brush_head",
+    "neck"
+   ],
+   "type": "object",
+   "$defs": {
+    "BrushHeadSpec": {
+     "additionalProperties": false,
+     "properties": {
+      "length_mm": {
+       "default": 28,
+       "description": "Plate length along the head axis",
+       "exclusiveMinimum": 0,
+       "type": "number"
+      },
+      "width_mm": {
+       "default": 12,
+       "description": "Plate width",
+       "exclusiveMinimum": 0,
+       "type": "number"
+      },
+      "thickness_mm": {
+       "default": 8,
+       "description": "Plate thickness",
+       "exclusiveMinimum": 0,
+       "type": "number"
+      },
+      "stem_length_mm": {
+       "default": 12,
+       "description": "Stem length",
+       "exclusiveMinimum": 0,
+       "type": "number"
+      }
+     },
+     "title": "BrushHeadSpec",
+     "type": "object"
+    },
+    "HeadCouplingSpec": {
+     "additionalProperties": false,
+     "properties": {
+      "stem_diameter_mm": {
+       "default": 5.0,
+       "description": "Diameter of the brush-head stem",
+       "exclusiveMinimum": 0,
+       "type": "number"
+      },
+      "socket_clearance_mm": {
+       "default": 0.2,
+       "description": "Diametral clearance: socket diameter minus stem diameter",
+       "minimum": 0,
+       "type": "number"
+      },
+      "socket_depth_mm": {
+       "default": 12,
+       "description": "Depth of the socket in the boss",
+       "exclusiveMinimum": 0,
+       "type": "number"
+      }
+     },
+     "title": "HeadCouplingSpec",
+     "type": "object"
+    },
+    "NeckSpec": {
+     "additionalProperties": false,
+     "properties": {
+      "length_mm": {
+       "default": 30,
+       "description": "Length of the taper between handle and boss",
+       "exclusiveMinimum": 0,
+       "type": "number"
+      },
+      "diameter_mm": {
+       "default": 12,
+       "description": "Diameter at the end of the neck taper",
+       "exclusiveMinimum": 0,
+       "type": "number"
+      },
+      "head_angle_deg": {
+       "default": 10,
+       "description": "Angle between head axis and handle axis (rotation about X)",
+       "exclusiveMaximum": 90,
+       "exclusiveMinimum": -90,
+       "type": "number"
+      },
+      "boss_length_mm": {
+       "default": 14,
+       "description": "Length of the boss that carries the socket",
+       "exclusiveMinimum": 0,
+       "type": "number"
+      },
+      "boss_diameter_mm": {
+       "default": 12,
+       "description": "Outer diameter of the boss",
+       "exclusiveMinimum": 0,
+       "type": "number"
+      }
+     },
+     "title": "NeckSpec",
+     "type": "object"
+    }
+   }
+  },
+  "name": "build_head_coupling",
+  "outputSchema": {
+   "properties": {
+    "assumed_defaults": {
+     "additionalProperties": {
+      "additionalProperties": true,
+      "type": "object"
+     },
+     "description": "Spec sections this tool does not take as input, with the values it used",
+     "type": "object"
+    },
+    "coupling": {
+     "$ref": "#/$defs/CouplingMetrics"
+    },
+    "head": {
+     "$ref": "#/$defs/HeadMetrics"
+    },
+    "brush_head": {
+     "$ref": "#/$defs/PartMetrics"
+    },
+    "features": {
+     "items": {
+      "$ref": "#/$defs/Feature"
+     },
+     "type": "array"
+    },
+    "mates": {
+     "items": {
+      "$ref": "#/$defs/Mate"
+     },
+     "type": "array"
+    }
+   },
+   "required": [
+    "assumed_defaults",
+    "coupling",
+    "head",
+    "brush_head",
+    "features",
+    "mates"
+   ],
+   "type": "object",
+   "$defs": {
+    "CouplingMetrics": {
+     "properties": {
+      "stem_diameter_mm": {
+       "type": "number"
+      },
+      "socket_diameter_mm": {
+       "type": "number"
+      },
+      "diametral_clearance_mm": {
+       "type": "number"
+      },
+      "method": {
+       "additionalProperties": {
+        "enum": [
+         "measured",
+         "analytic"
+        ],
+        "type": "string"
+       },
+       "type": "object"
+      }
+     },
+     "required": [
+      "stem_diameter_mm",
+      "socket_diameter_mm",
+      "diametral_clearance_mm",
+      "method"
+     ],
+     "title": "CouplingMetrics",
+     "type": "object"
+    },
+    "Feature": {
+     "properties": {
+      "name": {
+       "type": "string"
+      },
+      "type": {
+       "enum": [
+        "handle",
+        "neck",
+        "boss",
+        "socket",
+        "cavity",
+        "end_cap",
+        "brush_head",
+        "seal_groove"
+       ],
+       "type": "string"
+      },
+      "parameters": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "metrics": {
+       "additionalProperties": true,
+       "type": "object"
+      }
+     },
+     "required": [
+      "name",
+      "type",
+      "parameters",
+      "metrics"
+     ],
+     "title": "Feature",
+     "type": "object"
+    },
+    "HeadMetrics": {
+     "properties": {
+      "head_angle_deg": {
+       "type": "number"
+      },
+      "method": {
+       "additionalProperties": {
+        "enum": [
+         "measured",
+         "analytic"
+        ],
+        "type": "string"
+       },
+       "type": "object"
+      }
+     },
+     "required": [
+      "head_angle_deg",
+      "method"
+     ],
+     "title": "HeadMetrics",
+     "type": "object"
+    },
+    "Mate": {
+     "properties": {
+      "a": {
+       "type": "string"
+      },
+      "b": {
+       "type": "string"
+      },
+      "kind": {
+       "enum": [
+        "insert",
+        "screw_in",
+        "seal"
+       ],
+       "type": "string"
+      },
+      "clearance_mm": {
+       "type": "number"
+      }
+     },
+     "required": [
+      "a",
+      "b",
+      "kind",
+      "clearance_mm"
+     ],
+     "title": "Mate",
+     "type": "object"
+    },
+    "PartMetrics": {
+     "properties": {
+      "volume_mm3": {
+       "type": "number"
+      },
+      "bbox_mm": {
+       "items": {
+        "type": "number"
+       },
+       "type": "array"
+      },
+      "solid_count": {
+       "type": "integer"
+      },
+      "is_valid": {
+       "type": "boolean"
+      },
+      "method": {
+       "additionalProperties": {
+        "enum": [
+         "measured",
+         "analytic"
+        ],
+        "type": "string"
+       },
+       "type": "object"
+      }
+     },
+     "required": [
+      "volume_mm3",
+      "bbox_mm",
+      "solid_count",
+      "is_valid",
+      "method"
+     ],
+     "title": "PartMetrics",
+     "type": "object"
+    }
+   },
+   "title": "HeadCouplingResult"
+  }
+ },
+ {
+  "description": "Build the battery/motor cavity; measure its margin and whether it fits the handle.",
+  "inputSchema": {
+   "properties": {
+    "cavity": {
+     "$ref": "#/$defs/CavitySpec"
+    },
+    "handle": {
+     "$ref": "#/$defs/HandleSpec"
+    }
+   },
+   "required": [
+    "cavity",
+    "handle"
+   ],
+   "type": "object",
+   "$defs": {
+    "CavitySpec": {
+     "additionalProperties": false,
+     "properties": {
+      "envelope_diameter_mm": {
+       "default": 16,
+       "description": "Diameter of the battery + motor stack",
+       "exclusiveMinimum": 0,
+       "type": "number"
+      },
+      "envelope_length_mm": {
+       "default": 90,
+       "description": "Length of the battery + motor stack",
+       "exclusiveMinimum": 0,
+       "type": "number"
+      },
+      "radial_clearance_mm": {
+       "default": 0.5,
+       "description": "Clearance around the stack (per side)",
+       "minimum": 0,
+       "type": "number"
+      },
+      "axial_clearance_mm": {
+       "default": 3.0,
+       "description": "Total clearance along the stack",
+       "minimum": 0,
+       "type": "number"
+      }
+     },
+     "title": "CavitySpec",
+     "type": "object"
+    },
+    "HandleSpec": {
+     "additionalProperties": false,
+     "properties": {
+      "length_mm": {
+       "default": 150,
+       "description": "Length of the conical handle, end cap included",
+       "exclusiveMinimum": 0,
+       "type": "number"
+      },
+      "grip_diameter_mm": {
+       "default": 26,
+       "description": "Outer diameter at mid-length",
+       "exclusiveMinimum": 0,
+       "type": "number"
+      },
+      "draft_angle_deg": {
+       "default": 1.5,
+       "description": "Half-angle of the outer cone (widest at the bottom)",
+       "minimum": 0,
+       "type": "number"
+      },
+      "wall_thickness_mm": {
+       "default": 1.6,
+       "description": "Shell wall, measured perpendicular to the outer surface",
+       "exclusiveMinimum": 0,
+       "type": "number"
+      },
+      "end_cap_length_mm": {
+       "default": 12,
+       "description": "Length of the plug closing the bottom opening",
+       "exclusiveMinimum": 0,
+       "type": "number"
+      }
+     },
+     "title": "HandleSpec",
+     "type": "object"
+    }
+   }
+  },
+  "name": "build_cavity",
+  "outputSchema": {
+   "properties": {
+    "assumed_defaults": {
+     "additionalProperties": {
+      "additionalProperties": true,
+      "type": "object"
+     },
+     "description": "Spec sections this tool does not take as input, with the values it used",
+     "type": "object"
+    },
+    "cavity": {
+     "$ref": "#/$defs/CavityMetrics"
+    },
+    "fits_inside_body": {
+     "type": "boolean"
+    },
+    "features": {
+     "items": {
+      "$ref": "#/$defs/Feature"
+     },
+     "type": "array"
+    }
+   },
+   "required": [
+    "assumed_defaults",
+    "cavity",
+    "fits_inside_body",
+    "features"
+   ],
+   "type": "object",
+   "$defs": {
+    "CavityMetrics": {
+     "properties": {
+      "cavity_diameter_mm": {
+       "type": "number"
+      },
+      "cavity_length_mm": {
+       "type": "number"
+      },
+      "cavity_volume_mm3": {
+       "type": "number"
+      },
+      "envelope_volume_mm3": {
+       "type": "number"
+      },
+      "margin_percent": {
+       "type": "number"
+      },
+      "fits_inside_body": {
+       "type": "boolean"
+      },
+      "hollow_volume_mm3": {
+       "type": "number"
+      },
+      "method": {
+       "additionalProperties": {
+        "enum": [
+         "measured",
+         "analytic"
+        ],
+        "type": "string"
+       },
+       "type": "object"
+      }
+     },
+     "required": [
+      "cavity_diameter_mm",
+      "cavity_length_mm",
+      "cavity_volume_mm3",
+      "envelope_volume_mm3",
+      "margin_percent",
+      "fits_inside_body",
+      "hollow_volume_mm3",
+      "method"
+     ],
+     "title": "CavityMetrics",
+     "type": "object"
+    },
+    "Feature": {
+     "properties": {
+      "name": {
+       "type": "string"
+      },
+      "type": {
+       "enum": [
+        "handle",
+        "neck",
+        "boss",
+        "socket",
+        "cavity",
+        "end_cap",
+        "brush_head",
+        "seal_groove"
+       ],
+       "type": "string"
+      },
+      "parameters": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "metrics": {
+       "additionalProperties": true,
+       "type": "object"
+      }
+     },
+     "required": [
+      "name",
+      "type",
+      "parameters",
+      "metrics"
+     ],
+     "title": "Feature",
+     "type": "object"
+    }
+   },
+   "title": "CavityResult"
+  }
+ },
+ {
+  "description": "Build the O-ring grooves; report water-ingress boundaries and undercuts.",
+  "inputSchema": {
+   "properties": {
+    "seal": {
+     "$ref": "#/$defs/SealSpec"
+    },
+    "handle": {
+     "$ref": "#/$defs/HandleSpec"
+    },
+    "head_coupling": {
+     "$ref": "#/$defs/HeadCouplingSpec"
+    }
+   },
+   "required": [
+    "seal",
+    "handle",
+    "head_coupling"
+   ],
+   "type": "object",
+   "$defs": {
+    "HandleSpec": {
+     "additionalProperties": false,
+     "properties": {
+      "length_mm": {
+       "default": 150,
+       "description": "Length of the conical handle, end cap included",
+       "exclusiveMinimum": 0,
+       "type": "number"
+      },
+      "grip_diameter_mm": {
+       "default": 26,
+       "description": "Outer diameter at mid-length",
+       "exclusiveMinimum": 0,
+       "type": "number"
+      },
+      "draft_angle_deg": {
+       "default": 1.5,
+       "description": "Half-angle of the outer cone (widest at the bottom)",
+       "minimum": 0,
+       "type": "number"
+      },
+      "wall_thickness_mm": {
+       "default": 1.6,
+       "description": "Shell wall, measured perpendicular to the outer surface",
+       "exclusiveMinimum": 0,
+       "type": "number"
+      },
+      "end_cap_length_mm": {
+       "default": 12,
+       "description": "Length of the plug closing the bottom opening",
+       "exclusiveMinimum": 0,
+       "type": "number"
+      }
+     },
+     "title": "HandleSpec",
+     "type": "object"
+    },
+    "HeadCouplingSpec": {
+     "additionalProperties": false,
+     "properties": {
+      "stem_diameter_mm": {
+       "default": 5.0,
+       "description": "Diameter of the brush-head stem",
+       "exclusiveMinimum": 0,
+       "type": "number"
+      },
+      "socket_clearance_mm": {
+       "default": 0.2,
+       "description": "Diametral clearance: socket diameter minus stem diameter",
+       "minimum": 0,
+       "type": "number"
+      },
+      "socket_depth_mm": {
+       "default": 12,
+       "description": "Depth of the socket in the boss",
+       "exclusiveMinimum": 0,
+       "type": "number"
+      }
+     },
+     "title": "HeadCouplingSpec",
+     "type": "object"
+    },
+    "SealSpec": {
+     "additionalProperties": false,
+     "properties": {
+      "ipx7_required": {
+       "default": true,
+       "description": "If false, no grooves are built",
+       "type": "boolean"
+      },
+      "groove_at_end_cap": {
+       "default": true,
+       "description": "O-ring groove on the end cap",
+       "type": "boolean"
+      },
+      "groove_at_coupling": {
+       "default": true,
+       "description": "Shaft-seal groove in the socket",
+       "type": "boolean"
+      },
+      "o_ring_cross_section_mm": {
+       "default": 1.5,
+       "description": "O-ring cross-section (recorded; the ring itself is not modelled)",
+       "exclusiveMinimum": 0,
+       "type": "number"
+      },
+      "groove_width_mm": {
+       "default": 2.0,
+       "description": "Groove width along the axis",
+       "exclusiveMinimum": 0,
+       "type": "number"
+      },
+      "groove_depth_mm": {
+       "default": 1.2,
+       "description": "Groove depth",
+       "exclusiveMinimum": 0,
+       "type": "number"
+      }
+     },
+     "title": "SealSpec",
+     "type": "object"
+    }
+   }
+  },
+  "name": "build_seal_groove",
+  "outputSchema": {
+   "properties": {
+    "assumed_defaults": {
+     "additionalProperties": {
+      "additionalProperties": true,
+      "type": "object"
+     },
+     "description": "Spec sections this tool does not take as input, with the values it used",
+     "type": "object"
+    },
+    "water_ingress_boundaries": {
+     "items": {
+      "$ref": "#/$defs/WaterIngressBoundary"
+     },
+     "type": "array"
+    },
+    "undercuts": {
+     "items": {
+      "$ref": "#/$defs/Undercut"
+     },
+     "type": "array"
+    },
+    "features": {
+     "items": {
+      "$ref": "#/$defs/Feature"
+     },
+     "type": "array"
+    },
+    "mates": {
+     "items": {
+      "$ref": "#/$defs/Mate"
+     },
+     "type": "array"
+    }
+   },
+   "required": [
+    "assumed_defaults",
+    "water_ingress_boundaries",
+    "undercuts",
+    "features",
+    "mates"
+   ],
+   "type": "object",
+   "$defs": {
+    "Feature": {
+     "properties": {
+      "name": {
+       "type": "string"
+      },
+      "type": {
+       "enum": [
+        "handle",
+        "neck",
+        "boss",
+        "socket",
+        "cavity",
+        "end_cap",
+        "brush_head",
+        "seal_groove"
+       ],
+       "type": "string"
+      },
+      "parameters": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "metrics": {
+       "additionalProperties": true,
+       "type": "object"
+      }
+     },
+     "required": [
+      "name",
+      "type",
+      "parameters",
+      "metrics"
+     ],
+     "title": "Feature",
+     "type": "object"
+    },
+    "Mate": {
+     "properties": {
+      "a": {
+       "type": "string"
+      },
+      "b": {
+       "type": "string"
+      },
+      "kind": {
+       "enum": [
+        "insert",
+        "screw_in",
+        "seal"
+       ],
+       "type": "string"
+      },
+      "clearance_mm": {
+       "type": "number"
+      }
+     },
+     "required": [
+      "a",
+      "b",
+      "kind",
+      "clearance_mm"
+     ],
+     "title": "Mate",
+     "type": "object"
+    },
+    "Undercut": {
+     "properties": {
+      "feature": {
+       "type": "string"
+      },
+      "justified": {
+       "type": "boolean"
+      },
+      "reason": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "feature",
+      "justified",
+      "reason"
+     ],
+     "title": "Undercut",
+     "type": "object"
+    },
+    "WaterIngressBoundary": {
+     "properties": {
+      "name": {
+       "enum": [
+        "end_cap_joint",
+        "coupling_shaft"
+       ],
+       "type": "string"
+      },
+      "groove_present": {
+       "type": "boolean"
+      },
+      "groove_width_mm": {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "groove_depth_mm": {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     "required": [
+      "name",
+      "groove_present",
+      "groove_width_mm",
+      "groove_depth_mm"
+     ],
+     "title": "WaterIngressBoundary",
+     "type": "object"
+    }
+   },
+   "title": "SealGrooveResult"
+  }
+ },
+ {
+  "description": "Build the whole toothbrush, validate STEP and IGES by re-import, store both and\n        register them as the next version of a design in the backend.",
+  "inputSchema": {
+   "properties": {
+    "spec": {
+     "$ref": "#/$defs/DesignSpec"
+    },
+    "design_name": {
+     "default": "toothbrush",
+     "description": "Base name of the files",
+     "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+     "type": "string"
+    },
+    "design_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "Add a new version to this design (UUID); omit to create a design"
+    },
+    "parent_version": {
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "Version of that design this one derives from"
+    },
+    "run_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "Run (UUID) this export belongs to, for the audit trail"
+    }
+   },
+   "required": [
+    "spec"
+   ],
+   "type": "object",
+   "$defs": {
+    "BrushHeadSpec": {
+     "additionalProperties": false,
+     "properties": {
+      "length_mm": {
+       "default": 28,
+       "description": "Plate length along the head axis",
+       "exclusiveMinimum": 0,
+       "type": "number"
+      },
+      "width_mm": {
+       "default": 12,
+       "description": "Plate width",
+       "exclusiveMinimum": 0,
+       "type": "number"
+      },
+      "thickness_mm": {
+       "default": 8,
+       "description": "Plate thickness",
+       "exclusiveMinimum": 0,
+       "type": "number"
+      },
+      "stem_length_mm": {
+       "default": 12,
+       "description": "Stem length",
+       "exclusiveMinimum": 0,
+       "type": "number"
+      }
+     },
+     "title": "BrushHeadSpec",
+     "type": "object"
+    },
+    "CavitySpec": {
+     "additionalProperties": false,
+     "properties": {
+      "envelope_diameter_mm": {
+       "default": 16,
+       "description": "Diameter of the battery + motor stack",
+       "exclusiveMinimum": 0,
+       "type": "number"
+      },
+      "envelope_length_mm": {
+       "default": 90,
+       "description": "Length of the battery + motor stack",
+       "exclusiveMinimum": 0,
+       "type": "number"
+      },
+      "radial_clearance_mm": {
+       "default": 0.5,
+       "description": "Clearance around the stack (per side)",
+       "minimum": 0,
+       "type": "number"
+      },
+      "axial_clearance_mm": {
+       "default": 3.0,
+       "description": "Total clearance along the stack",
+       "minimum": 0,
+       "type": "number"
+      }
+     },
+     "title": "CavitySpec",
+     "type": "object"
+    },
+    "DesignSpec": {
+     "additionalProperties": false,
+     "description": "A complete toothbrush. `DesignSpec()` is valid and buildable.",
+     "properties": {
+      "handle": {
+       "$ref": "#/$defs/HandleSpec"
+      },
+      "neck": {
+       "$ref": "#/$defs/NeckSpec"
+      },
+      "head_coupling": {
+       "$ref": "#/$defs/HeadCouplingSpec"
+      },
+      "brush_head": {
+       "$ref": "#/$defs/BrushHeadSpec"
+      },
+      "cavity": {
+       "$ref": "#/$defs/CavitySpec"
+      },
+      "seal": {
+       "$ref": "#/$defs/SealSpec"
+      }
+     },
+     "title": "DesignSpec",
+     "type": "object"
+    },
+    "HandleSpec": {
+     "additionalProperties": false,
+     "properties": {
+      "length_mm": {
+       "default": 150,
+       "description": "Length of the conical handle, end cap included",
+       "exclusiveMinimum": 0,
+       "type": "number"
+      },
+      "grip_diameter_mm": {
+       "default": 26,
+       "description": "Outer diameter at mid-length",
+       "exclusiveMinimum": 0,
+       "type": "number"
+      },
+      "draft_angle_deg": {
+       "default": 1.5,
+       "description": "Half-angle of the outer cone (widest at the bottom)",
+       "minimum": 0,
+       "type": "number"
+      },
+      "wall_thickness_mm": {
+       "default": 1.6,
+       "description": "Shell wall, measured perpendicular to the outer surface",
+       "exclusiveMinimum": 0,
+       "type": "number"
+      },
+      "end_cap_length_mm": {
+       "default": 12,
+       "description": "Length of the plug closing the bottom opening",
+       "exclusiveMinimum": 0,
+       "type": "number"
+      }
+     },
+     "title": "HandleSpec",
+     "type": "object"
+    },
+    "HeadCouplingSpec": {
+     "additionalProperties": false,
+     "properties": {
+      "stem_diameter_mm": {
+       "default": 5.0,
+       "description": "Diameter of the brush-head stem",
+       "exclusiveMinimum": 0,
+       "type": "number"
+      },
+      "socket_clearance_mm": {
+       "default": 0.2,
+       "description": "Diametral clearance: socket diameter minus stem diameter",
+       "minimum": 0,
+       "type": "number"
+      },
+      "socket_depth_mm": {
+       "default": 12,
+       "description": "Depth of the socket in the boss",
+       "exclusiveMinimum": 0,
+       "type": "number"
+      }
+     },
+     "title": "HeadCouplingSpec",
+     "type": "object"
+    },
+    "NeckSpec": {
+     "additionalProperties": false,
+     "properties": {
+      "length_mm": {
+       "default": 30,
+       "description": "Length of the taper between handle and boss",
+       "exclusiveMinimum": 0,
+       "type": "number"
+      },
+      "diameter_mm": {
+       "default": 12,
+       "description": "Diameter at the end of the neck taper",
+       "exclusiveMinimum": 0,
+       "type": "number"
+      },
+      "head_angle_deg": {
+       "default": 10,
+       "description": "Angle between head axis and handle axis (rotation about X)",
+       "exclusiveMaximum": 90,
+       "exclusiveMinimum": -90,
+       "type": "number"
+      },
+      "boss_length_mm": {
+       "default": 14,
+       "description": "Length of the boss that carries the socket",
+       "exclusiveMinimum": 0,
+       "type": "number"
+      },
+      "boss_diameter_mm": {
+       "default": 12,
+       "description": "Outer diameter of the boss",
+       "exclusiveMinimum": 0,
+       "type": "number"
+      }
+     },
+     "title": "NeckSpec",
+     "type": "object"
+    },
+    "SealSpec": {
+     "additionalProperties": false,
+     "properties": {
+      "ipx7_required": {
+       "default": true,
+       "description": "If false, no grooves are built",
+       "type": "boolean"
+      },
+      "groove_at_end_cap": {
+       "default": true,
+       "description": "O-ring groove on the end cap",
+       "type": "boolean"
+      },
+      "groove_at_coupling": {
+       "default": true,
+       "description": "Shaft-seal groove in the socket",
+       "type": "boolean"
+      },
+      "o_ring_cross_section_mm": {
+       "default": 1.5,
+       "description": "O-ring cross-section (recorded; the ring itself is not modelled)",
+       "exclusiveMinimum": 0,
+       "type": "number"
+      },
+      "groove_width_mm": {
+       "default": 2.0,
+       "description": "Groove width along the axis",
+       "exclusiveMinimum": 0,
+       "type": "number"
+      },
+      "groove_depth_mm": {
+       "default": 1.2,
+       "description": "Groove depth",
+       "exclusiveMinimum": 0,
+       "type": "number"
+      }
+     },
+     "title": "SealSpec",
+     "type": "object"
+    }
+   }
+  },
+  "name": "export_step_iges",
+  "outputSchema": {
+   "properties": {
+    "design_id": {
+     "type": "string"
+    },
+    "version": {
+     "type": "integer"
+    },
+    "created": {
+     "type": "boolean"
+    },
+    "artifacts": {
+     "items": {
+      "$ref": "#/$defs/Artifact"
+     },
+     "type": "array"
+    },
+    "metrics": {
+     "$ref": "#/$defs/Metrics"
+    },
+    "features": {
+     "items": {
+      "$ref": "#/$defs/Feature"
+     },
+     "type": "array"
+    },
+    "mates": {
+     "items": {
+      "$ref": "#/$defs/Mate"
+     },
+     "type": "array"
+    },
+    "roundtrip": {
+     "additionalProperties": {
+      "$ref": "#/$defs/RoundTrip"
+     },
+     "type": "object"
+    },
+    "spec_sha256": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "design_id",
+    "version",
+    "created",
+    "artifacts",
+    "metrics",
+    "features",
+    "mates",
+    "roundtrip",
+    "spec_sha256"
+   ],
+   "type": "object",
+   "$defs": {
+    "Artifact": {
+     "properties": {
+      "artifact_id": {
+       "type": "string"
+      },
+      "kind": {
+       "enum": [
+        "step",
+        "iges"
+       ],
+       "type": "string"
+      },
+      "filename": {
+       "type": "string"
+      },
+      "object_key": {
+       "type": "string"
+      },
+      "sha256": {
+       "type": "string"
+      },
+      "size_bytes": {
+       "type": "integer"
+      }
+     },
+     "required": [
+      "artifact_id",
+      "kind",
+      "filename",
+      "object_key",
+      "sha256",
+      "size_bytes"
+     ],
+     "title": "Artifact",
+     "type": "object"
+    },
+    "AssemblyMetrics": {
+     "properties": {
+      "total_volume_mm3": {
+       "type": "number"
+      },
+      "overall_bbox_mm": {
+       "items": {
+        "type": "number"
+       },
+       "type": "array"
+      },
+      "method": {
+       "additionalProperties": {
+        "enum": [
+         "measured",
+         "analytic"
+        ],
+        "type": "string"
+       },
+       "type": "object"
+      }
+     },
+     "required": [
+      "total_volume_mm3",
+      "overall_bbox_mm",
+      "method"
+     ],
+     "title": "AssemblyMetrics",
+     "type": "object"
+    },
+    "CavityMetrics": {
+     "properties": {
+      "cavity_diameter_mm": {
+       "type": "number"
+      },
+      "cavity_length_mm": {
+       "type": "number"
+      },
+      "cavity_volume_mm3": {
+       "type": "number"
+      },
+      "envelope_volume_mm3": {
+       "type": "number"
+      },
+      "margin_percent": {
+       "type": "number"
+      },
+      "fits_inside_body": {
+       "type": "boolean"
+      },
+      "hollow_volume_mm3": {
+       "type": "number"
+      },
+      "method": {
+       "additionalProperties": {
+        "enum": [
+         "measured",
+         "analytic"
+        ],
+        "type": "string"
+       },
+       "type": "object"
+      }
+     },
+     "required": [
+      "cavity_diameter_mm",
+      "cavity_length_mm",
+      "cavity_volume_mm3",
+      "envelope_volume_mm3",
+      "margin_percent",
+      "fits_inside_body",
+      "hollow_volume_mm3",
+      "method"
+     ],
+     "title": "CavityMetrics",
+     "type": "object"
+    },
+    "CouplingMetrics": {
+     "properties": {
+      "stem_diameter_mm": {
+       "type": "number"
+      },
+      "socket_diameter_mm": {
+       "type": "number"
+      },
+      "diametral_clearance_mm": {
+       "type": "number"
+      },
+      "method": {
+       "additionalProperties": {
+        "enum": [
+         "measured",
+         "analytic"
+        ],
+        "type": "string"
+       },
+       "type": "object"
+      }
+     },
+     "required": [
+      "stem_diameter_mm",
+      "socket_diameter_mm",
+      "diametral_clearance_mm",
+      "method"
+     ],
+     "title": "CouplingMetrics",
+     "type": "object"
+    },
+    "Feature": {
+     "properties": {
+      "name": {
+       "type": "string"
+      },
+      "type": {
+       "enum": [
+        "handle",
+        "neck",
+        "boss",
+        "socket",
+        "cavity",
+        "end_cap",
+        "brush_head",
+        "seal_groove"
+       ],
+       "type": "string"
+      },
+      "parameters": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "metrics": {
+       "additionalProperties": true,
+       "type": "object"
+      }
+     },
+     "required": [
+      "name",
+      "type",
+      "parameters",
+      "metrics"
+     ],
+     "title": "Feature",
+     "type": "object"
+    },
+    "HandleMetrics": {
+     "properties": {
+      "length_mm": {
+       "type": "number"
+      },
+      "grip_diameter_mm": {
+       "type": "number"
+      },
+      "measured_draft_angle_deg": {
+       "type": "number"
+      },
+      "min_wall_thickness_mm": {
+       "type": "number"
+      },
+      "min_wall_at_z_mm": {
+       "type": "number"
+      },
+      "method": {
+       "additionalProperties": {
+        "enum": [
+         "measured",
+         "analytic"
+        ],
+        "type": "string"
+       },
+       "type": "object"
+      }
+     },
+     "required": [
+      "length_mm",
+      "grip_diameter_mm",
+      "measured_draft_angle_deg",
+      "min_wall_thickness_mm",
+      "min_wall_at_z_mm",
+      "method"
+     ],
+     "title": "HandleMetrics",
+     "type": "object"
+    },
+    "HeadMetrics": {
+     "properties": {
+      "head_angle_deg": {
+       "type": "number"
+      },
+      "method": {
+       "additionalProperties": {
+        "enum": [
+         "measured",
+         "analytic"
+        ],
+        "type": "string"
+       },
+       "type": "object"
+      }
+     },
+     "required": [
+      "head_angle_deg",
+      "method"
+     ],
+     "title": "HeadMetrics",
+     "type": "object"
+    },
+    "Mate": {
+     "properties": {
+      "a": {
+       "type": "string"
+      },
+      "b": {
+       "type": "string"
+      },
+      "kind": {
+       "enum": [
+        "insert",
+        "screw_in",
+        "seal"
+       ],
+       "type": "string"
+      },
+      "clearance_mm": {
+       "type": "number"
+      }
+     },
+     "required": [
+      "a",
+      "b",
+      "kind",
+      "clearance_mm"
+     ],
+     "title": "Mate",
+     "type": "object"
+    },
+    "Metrics": {
+     "properties": {
+      "parts": {
+       "additionalProperties": {
+        "$ref": "#/$defs/PartMetrics"
+       },
+       "type": "object"
+      },
+      "assembly": {
+       "$ref": "#/$defs/AssemblyMetrics"
+      },
+      "handle": {
+       "$ref": "#/$defs/HandleMetrics"
+      },
+      "cavity": {
+       "$ref": "#/$defs/CavityMetrics"
+      },
+      "coupling": {
+       "$ref": "#/$defs/CouplingMetrics"
+      },
+      "head": {
+       "$ref": "#/$defs/HeadMetrics"
+      },
+      "seal": {
+       "$ref": "#/$defs/SealMetrics"
+      },
+      "undercuts": {
+       "items": {
+        "$ref": "#/$defs/Undercut"
+       },
+       "type": "array"
+      }
+     },
+     "required": [
+      "parts",
+      "assembly",
+      "handle",
+      "cavity",
+      "coupling",
+      "head",
+      "seal",
+      "undercuts"
+     ],
+     "title": "Metrics",
+     "type": "object"
+    },
+    "PartMetrics": {
+     "properties": {
+      "volume_mm3": {
+       "type": "number"
+      },
+      "bbox_mm": {
+       "items": {
+        "type": "number"
+       },
+       "type": "array"
+      },
+      "solid_count": {
+       "type": "integer"
+      },
+      "is_valid": {
+       "type": "boolean"
+      },
+      "method": {
+       "additionalProperties": {
+        "enum": [
+         "measured",
+         "analytic"
+        ],
+        "type": "string"
+       },
+       "type": "object"
+      }
+     },
+     "required": [
+      "volume_mm3",
+      "bbox_mm",
+      "solid_count",
+      "is_valid",
+      "method"
+     ],
+     "title": "PartMetrics",
+     "type": "object"
+    },
+    "RoundTrip": {
+     "properties": {
+      "ok": {
+       "type": "boolean"
+      },
+      "solids": {
+       "type": "integer"
+      },
+      "volume_error_percent": {
+       "type": "number"
+      }
+     },
+     "required": [
+      "ok",
+      "solids",
+      "volume_error_percent"
+     ],
+     "title": "RoundTrip",
+     "type": "object"
+    },
+    "SealMetrics": {
+     "properties": {
+      "water_ingress_boundaries": {
+       "items": {
+        "$ref": "#/$defs/WaterIngressBoundary"
+       },
+       "type": "array"
+      },
+      "method": {
+       "additionalProperties": {
+        "enum": [
+         "measured",
+         "analytic"
+        ],
+        "type": "string"
+       },
+       "type": "object"
+      }
+     },
+     "required": [
+      "water_ingress_boundaries",
+      "method"
+     ],
+     "title": "SealMetrics",
+     "type": "object"
+    },
+    "Undercut": {
+     "properties": {
+      "feature": {
+       "type": "string"
+      },
+      "justified": {
+       "type": "boolean"
+      },
+      "reason": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "feature",
+      "justified",
+      "reason"
+     ],
+     "title": "Undercut",
+     "type": "object"
+    },
+    "WaterIngressBoundary": {
+     "properties": {
+      "name": {
+       "enum": [
+        "end_cap_joint",
+        "coupling_shaft"
+       ],
+       "type": "string"
+      },
+      "groove_present": {
+       "type": "boolean"
+      },
+      "groove_width_mm": {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "groove_depth_mm": {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     "required": [
+      "name",
+      "groove_present",
+      "groove_width_mm",
+      "groove_depth_mm"
+     ],
+     "title": "WaterIngressBoundary",
+     "type": "object"
+    }
+   },
+   "title": "ExportResult"
+  }
+ }
+]
