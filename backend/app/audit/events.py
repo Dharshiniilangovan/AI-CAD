@@ -26,6 +26,8 @@ AGENT_VERSION_PROVENANCE_ADDED = "agent.version.provenance_added"
 DESIGN_CREATED = "design.created"
 DESIGN_VERSION_CREATED = "design.version.created"
 ARTIFACT_REGISTERED = "artifact.registered"
+# A viewer mesh (binary STL) was tessellated from a version's STEP file and cached in MinIO.
+DESIGN_MESH_GENERATED = "design.mesh.generated"
 
 GRAPH_DESIGN_BUILT = "graph.design.built"
 GRAPH_BUILD_FAILED = "graph.build.failed"

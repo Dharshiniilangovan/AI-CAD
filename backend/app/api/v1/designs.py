@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_actor, get_session
 from app.audit.actor import Actor
 from app.schemas.designs import DesignOut, IngestIn, IngestOut, VersionOut
-from app.services import design_service, graph_service
+from app.services import design_service, graph_service, mesh_service
 
 router = APIRouter(prefix="/designs", tags=["designs"])
 
@@ -66,3 +66,29 @@ def list_versions(
 @router.get("/{design_id}/versions/{version}", response_model=VersionOut)
 def get_version(design_id: uuid.UUID, version: int, session: Session = Depends(get_session)):
     return design_service.get_version(session, design_id, version)
+
+
+@router.get(
+    "/{design_id}/versions/{version}/mesh",
+    response_class=Response,
+    responses={200: {"content": {mesh_service.STL_CONTENT_TYPE: {}}, "description": "Binary STL (mm)"}},
+)
+def get_mesh(
+    design_id: uuid.UUID,
+    version: int,
+    session: Session = Depends(get_session),
+    actor: Actor = Depends(get_actor),
+):
+    """The version's solids as a binary STL for the 3D viewer, tessellated from its STEP file.
+    Made by cad-mcp on the first request (one `design.mesh.generated` audit event), then served
+    from the MinIO cache. 404 without a STEP file, 503 if cad-mcp or storage is unreachable."""
+    mesh = mesh_service.get_mesh(session, design_id, version, actor)
+    return Response(
+        mesh.content,
+        media_type=mesh_service.STL_CONTENT_TYPE,
+        headers={
+            "Cache-Control": "public, max-age=86400",
+            "ETag": f'"{mesh.sha256}"',
+            "X-Mesh-Cache": mesh.cache,
+        },
+    )

@@ -269,6 +269,7 @@ class FakeStorage:
 
     def __init__(self) -> None:
         self.objects: dict[str, bytes] = {}
+        self.content_types: dict[str, str] = {}
         self.unavailable = False
 
     def put(self, key: str, data: bytes) -> None:
@@ -298,6 +299,21 @@ class FakeStorage:
         data = self.objects[key]
         chunks = (data[i : i + 7] for i in range(0, len(data), 7))
         return storage.ObjectStream(chunks=chunks, size=len(data), content_type="application/octet-stream")
+
+    def read_object(self, key: str, max_bytes: int, bucket: str | None = None) -> bytes:
+        from app import storage
+
+        self._check()
+        if key not in self.objects:
+            raise storage.ObjectNotFound(key)
+        if len(self.objects[key]) > max_bytes:
+            raise ValueError(f"{key} is larger than {max_bytes} bytes")
+        return self.objects[key]
+
+    def put_object(self, key: str, data: bytes, content_type: str, bucket: str | None = None) -> None:
+        self._check()
+        self.objects[key] = data
+        self.content_types[key] = content_type
 
     def _check(self) -> None:
         if self.unavailable:
@@ -370,7 +386,7 @@ def fake_storage(monkeypatch: pytest.MonkeyPatch) -> FakeStorage:
     from app import storage
 
     fake = FakeStorage()
-    for name in ("head_object", "read_json", "open_object_stream"):
+    for name in ("head_object", "read_json", "open_object_stream", "read_object", "put_object"):
         monkeypatch.setattr(storage, name, getattr(fake, name))
     return fake
 

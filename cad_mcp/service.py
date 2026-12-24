@@ -10,7 +10,7 @@ from OCP.Standard import Standard_Failure
 from pydantic import BaseModel, Field, ValidationError
 
 from cad_mcp.backend_client import BackendClient, BackendRejected, BackendUnavailable
-from cad_mcp.export import CONTENT_TYPES, RoundTrip, export_files
+from cad_mcp.export import CONTENT_TYPES, Mesh, RoundTrip, export_files, mesh_from_step
 from cad_mcp.geometry.assembly import ToothbrushModel, build_model
 from cad_mcp.graph import HANDLE_BODY_FEATURES, Feature, Mate, build_features, build_mates
 from cad_mcp.metrics import (
@@ -179,6 +179,12 @@ def build_seal_groove(
         mates=[m for m in mates if m.kind == "seal"],
         assumed_defaults=assumed,
     )
+
+
+def mesh_step(step: bytes) -> Mesh:
+    """Binary STL of a stored STEP file, for the UI viewer. Stores nothing, registers nothing."""
+    with _occ_lock:
+        return mesh_from_step(step)
 
 
 def _check_uuid(name: str, value: str | None) -> str | None:

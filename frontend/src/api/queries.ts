@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { apiGet, apiPost } from "./client";
+import { apiGet, apiGetBinary, apiPost, designMeshUrl } from "./client";
 import { isTerminal } from "./status";
 import type {
   DesignOut,
@@ -30,6 +30,7 @@ export const keys = {
   versions: (designId: string) => ["versions", designId] as const,
   validations: (designId: string, version: number) => ["validations", designId, version] as const,
   validationRun: (id: string) => ["validation-run", id] as const,
+  mesh: (designId: string, version: number) => ["mesh", designId, version] as const,
 };
 
 export function useRuns(status: RunStatus | null) {
@@ -161,5 +162,15 @@ export function useValidate(designId: string, version: number) {
       client.setQueryData(keys.validationRun(run.id), run);
       void client.invalidateQueries({ queryKey: keys.validations(designId, version) });
     },
+  });
+}
+
+/** The version's mesh for the 3D viewer. A version never changes, so it is never refetched. */
+export function useMesh(designId: string, version: number, enabled: boolean) {
+  return useQuery({
+    queryKey: keys.mesh(designId, version),
+    queryFn: () => apiGetBinary(designMeshUrl(designId, version)),
+    enabled,
+    staleTime: Infinity,
   });
 }

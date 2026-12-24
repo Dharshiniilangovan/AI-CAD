@@ -68,12 +68,35 @@ async function request<T>(method: "GET" | "POST", path: string, body?: unknown):
       parsed = null;
     }
   }
-  if (!response.ok) {
-    const unreachable = response.status === 502 && response.headers.get(UNREACHABLE_HEADER) === "1";
-    const message = detailMessage(parsed) ?? `HTTP ${response.status} ${response.statusText}`.trim();
-    throw new ApiError(message, response.status, unreachable);
-  }
+  if (!response.ok) throw responseError(response, parsed);
   return parsed as T;
+}
+
+function responseError(response: Response, parsed: unknown): ApiError {
+  const unreachable = response.status === 502 && response.headers.get(UNREACHABLE_HEADER) === "1";
+  const message = detailMessage(parsed) ?? `HTTP ${response.status} ${response.statusText}`.trim();
+  return new ApiError(message, response.status, unreachable);
+}
+
+/** GET a binary body (e.g. the STL mesh). Errors are JSON and raise the same ApiError. */
+export async function apiGetBinary(path: string): Promise<ArrayBuffer> {
+  let response: Response;
+  try {
+    response = await fetch(path, { method: "GET", headers: { Accept: "model/stl, application/json" } });
+  } catch (e) {
+    const reason = e instanceof Error ? e.message : String(e);
+    throw new ApiError(`The backend could not be reached (${reason}).`, null, true);
+  }
+  if (!response.ok) {
+    let parsed: unknown = null;
+    try {
+      parsed = JSON.parse(await response.text()) as unknown;
+    } catch {
+      parsed = null;
+    }
+    throw responseError(response, parsed);
+  }
+  return response.arrayBuffer();
 }
 
 export function apiGet<T>(path: string): Promise<T> {
@@ -87,6 +110,11 @@ export function apiPost<T>(path: string, body?: unknown): Promise<T> {
 /** Download link for a stored STEP/IGES file (the backend streams it as an attachment). */
 export function artifactDownloadUrl(artifactId: string): string {
   return `/api/v1/artifacts/${artifactId}/download`;
+}
+
+/** The design version's mesh (binary STL, mm) for the 3D viewer; generated on first request. */
+export function designMeshUrl(designId: string, version: number): string {
+  return `/api/v1/designs/${designId}/versions/${version}/mesh`;
 }
 
 /** A fresh idempotency key for one form submission. getRandomValues also works outside secure

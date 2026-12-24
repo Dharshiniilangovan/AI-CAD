@@ -1,13 +1,17 @@
-"""STEP and IGES writers plus the round-trip check both files must pass."""
+"""STEP and IGES writers plus the round-trip check both files must pass, and the mesh (binary STL)
+the UI viewer shows, tessellated from a stored STEP file."""
 from __future__ import annotations
 
 import math
+import struct
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
 import cadquery as cq
+from OCP.Bnd import Bnd_Box
+from OCP.BRepBndLib import BRepBndLib
 from OCP.IFSelect import IFSelect_ReturnStatus
 from OCP.IGESControl import IGESControl_Controller, IGESControl_Reader, IGESControl_Writer
 from pydantic import BaseModel
@@ -102,3 +106,76 @@ def export_files(model: ToothbrushModel, design_name: str) -> list[ExportedFile]
                 )
             exported.append(ExportedFile(kind, path.name, path.read_bytes(), result))
     return exported
+
+
+# ------------------------------------------------------------------ mesh for the 3D viewer
+
+# Fixed tessellation: 0.1 mm chord deviation, 0.2 rad angular deviation. On the default toothbrush
+# that is about 5,100 triangles (250 KB) with a bounding box within 0.1 % of the solid's.
+MESH_TOLERANCE_MM = 0.1
+MESH_ANGULAR_TOLERANCE_RAD = 0.2
+STL_HEADER_BYTES = 80
+STL_TRIANGLE_BYTES = 50
+
+
+class MeshError(ValueError):
+    """The bytes are not a STEP file with at least one solid."""
+
+
+@dataclass(frozen=True)
+class Mesh:
+    content: bytes  # binary STL, millimetres, the STEP file's own coordinates
+    triangles: int
+    solids: int
+    bbox_mm: tuple[float, float, float]  # of the STEP solids (x, y, z lengths)
+
+
+def mesh_from_step(
+    step: bytes,
+    tolerance: float = MESH_TOLERANCE_MM,
+    angular_tolerance: float = MESH_ANGULAR_TOLERANCE_RAD,
+) -> Mesh:
+    """Tessellate the solids of a STEP file (read with read_step, as the round trip does) into a
+    binary STL. The viewer thus shows exactly the solid the STEP file holds."""
+    with tempfile.TemporaryDirectory(prefix="cad-mcp-mesh-") as tmp:
+        step_path = Path(tmp) / "model.step"
+        step_path.write_bytes(step)
+        try:
+            solids = read_step(step_path)
+        except Exception as exc:  # the importer raises a bare ValueError or OCP errors
+            raise MeshError(f"the file could not be read as STEP: {exc}") from exc
+        if not solids:
+            raise MeshError("the STEP file contains no solid")
+        compound = cq.Compound.makeCompound(solids)
+        stl_path = Path(tmp) / "model.stl"
+        cq.exporters.export(
+            compound,
+            str(stl_path),
+            exportType="STL",
+            tolerance=tolerance,
+            angularTolerance=angular_tolerance,
+        )
+        content = stl_path.read_bytes()
+    triangles = stl_triangle_count(content)
+    if triangles == 0:
+        raise MeshError("tessellation produced no triangles")
+    return Mesh(content, triangles, len(solids), exact_bbox(compound))
+
+
+def exact_bbox(shape: cq.Shape) -> tuple[float, float, float]:
+    """Lengths of the B-rep bounding box. Shape.BoundingBox() switches to the triangulation once a
+    shape has been meshed (about 0.1 mm larger here); this never uses it."""
+    box = Bnd_Box()
+    BRepBndLib.AddOptimal_s(shape.wrapped, box, False, False)
+    x0, y0, z0, x1, y1, z1 = box.Get()
+    return x1 - x0, y1 - y0, z1 - z0
+
+
+def stl_triangle_count(content: bytes) -> int:
+    """Triangles in a binary STL, after checking the length matches the header's count."""
+    if len(content) < STL_HEADER_BYTES + 4:
+        raise MeshError("the STL is shorter than its header")
+    (count,) = struct.unpack_from("<I", content, STL_HEADER_BYTES)
+    if len(content) != STL_HEADER_BYTES + 4 + STL_TRIANGLE_BYTES * count:
+        raise MeshError("the STL is not binary or its length does not match its triangle count")
+    return count

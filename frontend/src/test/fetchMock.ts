@@ -11,6 +11,8 @@ export interface MockReply {
   status?: number;
   body?: unknown;
   headers?: Record<string, string>;
+  /** A binary body sent as is (e.g. an STL mesh) instead of JSON. */
+  raw?: ArrayBuffer;
 }
 
 type Handler = (call: MockCall) => MockReply | Promise<MockReply>;
@@ -58,6 +60,12 @@ export class FetchMock {
         return new Response(JSON.stringify({ detail: `no mock for ${method} ${url}` }), { status: 404 });
       }
       const reply = await route.handler(call);
+      if (reply.raw !== undefined) {
+        return new Response(reply.raw, {
+          status: reply.status ?? 200,
+          headers: { "Content-Type": "application/octet-stream", ...(reply.headers ?? {}) },
+        });
+      }
       return new Response(reply.body === undefined ? "" : JSON.stringify(reply.body), {
         status: reply.status ?? 200,
         headers: { "Content-Type": "application/json", ...(reply.headers ?? {}) },

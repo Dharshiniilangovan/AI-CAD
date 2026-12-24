@@ -1,3 +1,4 @@
+import { Component, type ReactNode, Suspense, lazy } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { artifactDownloadUrl } from "../api/client";
 import { useDesign, useValidate, useValidationRun, useValidations, useVersions } from "../api/queries";
@@ -6,6 +7,23 @@ import type { Json, JsonObject, VersionOut } from "../api/types";
 import { Empty, ErrorBox, Facts, Loading, Section } from "../components/ui";
 import { formatBytes, formatDateTime, formatValue, shortId } from "../lib/format";
 import { ValidationView } from "./ValidationView";
+
+// three.js is only loaded with the viewer, in its own chunk, when a design page is opened.
+const ModelViewer = lazy(() => import("./ModelViewer"));
+
+/** A viewer chunk that fails to load (e.g. after a redeploy) must not take the page down. */
+class ViewerBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
+  state: { error: Error | null } = { error: null };
+
+  static getDerivedStateFromError(error: Error) {
+    return { error };
+  }
+
+  render() {
+    if (this.state.error !== null) return <ErrorBox error={this.state.error} what="the 3D viewer" />;
+    return this.props.children;
+  }
+}
 
 interface ParamRow {
   section: string;
@@ -243,6 +261,17 @@ export function DesignDetailPage() {
                   <Downloads version={selected} />
                 </div>
               </div>
+            </Section>
+            <Section title="3D model">
+              <ViewerBoundary key={`${designId}-${selected.version}`}>
+                <Suspense fallback={<Loading label="Loading the 3D viewer…" />}>
+                  <ModelViewer
+                    designId={designId}
+                    version={selected.version}
+                    hasStep={selected.artifacts.some((a) => a.kind === "step")}
+                  />
+                </Suspense>
+              </ViewerBoundary>
             </Section>
             <Section title="Parameters">
               <Parameters version={selected} />

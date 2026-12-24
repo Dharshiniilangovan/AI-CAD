@@ -122,3 +122,28 @@ def open_object_stream(key: str, bucket: str | None = None) -> ObjectStream:
         content_type=response.get("ContentType"),
         close=body.close,
     )
+
+
+def read_object(key: str, max_bytes: int, bucket: str | None = None) -> bytes:
+    """The whole object, for files small enough to hold in memory (STEP files, meshes).
+    Raises ObjectNotFound, or ValueError if it is larger than max_bytes."""
+    name = bucket or get_settings().minio_bucket
+    try:
+        body = get_s3_client().get_object(Bucket=name, Key=key)["Body"]
+    except ClientError as exc:
+        if _is_missing(exc):
+            raise ObjectNotFound(key) from exc
+        raise
+    try:
+        raw = body.read(max_bytes + 1)
+    finally:
+        body.close()
+    if len(raw) > max_bytes:
+        raise ValueError(f"{key} is larger than {max_bytes} bytes")
+    return bytes(raw)
+
+
+def put_object(key: str, data: bytes, content_type: str, bucket: str | None = None) -> None:
+    """Store an object (overwriting one with the same key). Errors propagate."""
+    name = bucket or get_settings().minio_bucket
+    get_s3_client().put_object(Bucket=name, Key=key, Body=data, ContentType=content_type)

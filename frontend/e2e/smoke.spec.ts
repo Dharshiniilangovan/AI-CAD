@@ -173,3 +173,39 @@ test("6. designs list demo1 and val-demo; demo1 v4 shows parameters, downloads a
   await page.locator('section[data-gate="geometric_validity"]').scrollIntoViewIfNeeded();
   await shot(page, "validation");
 });
+
+test("7. demo1 v43 shows the 3D model: a canvas that rotates, about 30 x 30 x 227 mm", async ({ page }) => {
+  await page.goto("/designs");
+  await page.getByRole("link", { name: "demo1", exact: true }).click();
+  await page.getByRole("navigation", { name: "Versions" }).getByRole("button", { name: /^v43\b/ }).click();
+  await expect(page).toHaveURL(/version=43/);
+
+  const viewer = page.locator("section", { has: page.getByRole("heading", { name: "3D model" }) });
+  const canvas = viewer.getByTestId("model-canvas");
+  await expect(canvas).toBeVisible();
+  await expect(viewer.getByRole("alert")).toHaveCount(0);
+  await expect(viewer.getByRole("button", { name: "Reset view" })).toBeVisible();
+
+  const size = viewer.getByTestId("model-size");
+  const reported = ((await size.getAttribute("data-model-size")) ?? "").split(",").map(Number);
+  console.log(`reported size: ${reported.join(" x ")} mm (${await size.textContent()})`);
+  const expected = [30.06, 30.06, 227.06];
+  expect(reported).toHaveLength(3);
+  reported.forEach((value, axis) => {
+    expect(Math.abs(value - expected[axis]) / expected[axis], `axis ${axis}: ${value}`).toBeLessThanOrEqual(0.01);
+  });
+
+  // Dragging orbits the camera: the picture changes.
+  await page.waitForTimeout(500);
+  const before = await canvas.screenshot();
+  const box = await canvas.boundingBox();
+  if (box === null) throw new Error("the canvas has no box");
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 + 160, box.y + box.height / 2 + 40, { steps: 10 });
+  await page.mouse.up();
+  await page.waitForTimeout(800);
+  const after = await canvas.screenshot();
+  expect(after.equals(before)).toBe(false);
+  await shot(page, "model-viewer");
+});

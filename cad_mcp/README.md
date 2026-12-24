@@ -12,6 +12,7 @@ minimum wall or draft are not checked here.
 | --- | --- |
 | `http://cad-mcp:8001/mcp` (host: `localhost:8001/mcp`) | MCP, streamable HTTP |
 | `GET /health` | `{"status": "ok", "cadquery": "<version>"}` |
+| `POST /mesh` | Body: a STEP file. Reply: its solids as a binary STL (`model/stl`, mm), with `X-Mesh-Triangles`, `X-Mesh-Solids`, `X-Mesh-Bbox-Mm` (exact B-rep box) and `X-Mesh-Tolerance` (`0.1mm,0.2rad`). 422 if the file holds no solid, 413 above 50 MB. Stores nothing. Used by the backend for the UI's 3D viewer; not an MCP tool. |
 
 Only the `Host` names `cad-mcp`, `localhost` and `127.0.0.1` are accepted on `/mcp`.
 

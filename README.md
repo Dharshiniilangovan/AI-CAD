@@ -20,7 +20,7 @@ runs the agents, `nomic-embed-text` embeds).
 | Agent factory with duplicate detection | `agent_factory_service.py`: embedding similarity (0.80 duplicate, 0.60 to 0.80 judge model), then draft; `POST /api/v1/agent-factory/requests`; "Agent Factory" |
 | Auto-test | the factory runs each draft on qwen3:4b against its own validation case before sign-off (`test_failed` blocks publishing); `POST /api/v1/agents/{id}/versions/{v}/test-result` |
 | Provenance and sign-off | `provenance` on every factory-made agent version (gap, model, prompt doc, duplicate check, test, approver); `/approve` and `/reject`; `agent_factory_require_signoff: true` |
-| STEP and IGES output | `cad_mcp/export.py` (CadQuery/OpenCascade), round-trip volume check; `GET /api/v1/artifacts/{id}/download` |
+| STEP and IGES output | `cad_mcp/export.py` (CadQuery/OpenCascade), round-trip volume check; `GET /api/v1/artifacts/{id}/download`; in-browser 3D view of the STEP solid ("3D viewer") |
 | Six validation gates, each logged with rule and measured value | `backend/app/validation/` (geometric validity, assembly fit, ergonomics, DFM, IPX7 sealing, regression); one `validation_results` row per rule with `measured_value`, `threshold`, `message`; "Validation and guardrails" |
 | MinIO artifact store | `backend/app/storage.py`, `cad_mcp/storage.py`; bucket `cad-artifacts`; `artifacts` table with sha256 |
 | Versioned Markdown context | `markdown_service.py`; `/api/v1/context/docs` (versions, diff, rollback); prompts and agent instructions are pinned doc versions |
@@ -648,7 +648,9 @@ scenario:
 - wall thickness 0.8 mm ends `failed_validation`, with the DFM message in red;
 - a Bluetooth module ends `blocked`, with the gap and the factory hint;
 - a backend outage shows the banner without a crash, then Resume on the interrupted run;
-- the designs page shows demo1 v4's parameters, downloads and the six gates.
+- the designs page shows demo1 v4's parameters, downloads and the six gates;
+- demo1 v43's 3D model: a WebGL canvas that changes when dragged, and a reported size within 1 %
+  of 30.06 x 30.06 x 227.06 mm.
 
 Each model run takes 30 to 130 s. Playwright cannot run in the Alpine frontend image, so the smoke
 test runs in the official Playwright image on the compose network:
@@ -669,6 +671,36 @@ The image tag must match the pinned `@playwright/test` version.
   `frontend/test-results/screenshots/`.
 - **What the smoke test leaves behind.** Every run it starts stays in the dev database: new demo1
   versions, one interrupted run with its resumed run, and a validation run of demo1 v4.
+
+## 3D viewer
+
+The design page has a **3D model** section for the selected version. You can drag to orbit,
+scroll to zoom and right-drag to pan. **Reset view** fits the model again, and **Wireframe** shows
+the triangles. The section also shows the size (x × y × z, mm) and the triangle count.
+
+How it works:
+
+1. The UI requests `GET /api/v1/designs/{id}/versions/{v}/mesh`.
+2. The backend serves the mesh from MinIO when it is cached. Otherwise it reads the version's
+   stored STEP file from MinIO, sends it to cad-mcp (`POST /mesh`, not an MCP tool), and caches
+   the binary STL it gets back.
+3. cad-mcp imports the STEP file with the same reader as the export round trip. It tessellates
+   the solids at a fixed 0.1 mm chord and 0.2 rad angular deviation. So the viewer shows exactly
+   the solid in the STEP file, and every older version works too. (IGES is not used.)
+
+| | |
+| --- | --- |
+| Response | `model/stl` (binary, millimetres, the STEP file's own Z-up coordinates); `Cache-Control: public, max-age=86400`, `ETag` (SHA-256), `X-Mesh-Cache: hit` or `miss` |
+| Cache | `meshes/<STEP artifact id>/t0.1-a0.2.stl` in the `cad-artifacts` bucket. It is not an artifact: a version still has exactly its STEP and IGES rows. A STEP file never changes, so the cache never goes stale. A different tessellation gets a new key. |
+| Audit | one `design.mesh.generated` event per generation (key, SHA-256, size, triangles, bounding box, cad-mcp latency); cache hits are not audited |
+| Errors | 404 for an unknown design or version, or a missing STEP file; 503 when cad-mcp or MinIO is unreachable (`The CAD service (cad-mcp) is unreachable: …`); 502 when cad-mcp cannot mesh the file |
+| Cost | demo1 v43: about 5,100 triangles and 250 KB. The first request takes about 0.15 s (cad-mcp takes about 40 ms of it); later requests come from the cache |
+
+The viewer needs **WebGL**. Without it, the section says so and suggests downloading the STEP
+file. The size is still shown. three.js is loaded only with the viewer, in its own chunk (about
+563 kB, 141 kB gzip), so the main bundle stays the same size. Backups include the cached meshes,
+because they sit in the MinIO volume. Meshes that are lost or deleted are made again on the next
+view.
 
 ## Tests
 
@@ -729,6 +761,12 @@ cd backend && pip install -r requirements.txt && pytest -q
 - **Regression baseline.** The baseline is the newest earlier version of the same design whose
   latest validation passed. It is not the run's base version. So the same request on the same base
   can measure a different deviation, depending on what passed since.
+- **3D viewer.** The model is shown in one neutral colour, with no per-part colours, sections or
+  measuring tools. The size shown is that of the mesh, which can be up to the 0.1 mm chord
+  deviation smaller than the solid (for example 30.04 instead of 30.06 mm). The viewer needs WebGL.
+  The first view of each version asks cad-mcp for the mesh, so it needs cad-mcp running. The cache
+  has no clean-up: meshes of deleted objects, or of an old tessellation, stay until removed by
+  hand.
 - **Regression override.** A deviation above `regression_deviation_threshold_percent` (20) fails.
   It can only be accepted by validating again with
   `{"regression_override": {"reason": "...", "approved_by": "..."}}` on

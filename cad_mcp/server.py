@@ -1,4 +1,5 @@
-"""The MCP server: five tools over streamable HTTP at /mcp, plus a plain GET /health."""
+"""The MCP server: five tools over streamable HTTP at /mcp, plus a plain GET /health and the
+POST /mesh route the backend uses for the UI's 3D viewer (not an MCP tool: agents never need it)."""
 from __future__ import annotations
 
 import logging
@@ -13,12 +14,13 @@ from mcp.server.mcpserver.exceptions import ToolError
 from mcp.server.transport_security import TransportSecuritySettings
 from pydantic import Field, ValidationError
 from starlette.applications import Starlette
+from starlette.concurrency import run_in_threadpool
 from starlette.requests import Request
-from starlette.responses import JSONResponse
+from starlette.responses import JSONResponse, Response
 
 from cad_mcp import service
 from cad_mcp.backend_client import BackendClient
-from cad_mcp.export import RoundTripError
+from cad_mcp.export import MESH_ANGULAR_TOLERANCE_RAD, MESH_TOLERANCE_MM, MeshError, RoundTripError
 from cad_mcp.spec import (
     BrushHeadSpec,
     CavitySpec,
@@ -33,6 +35,9 @@ from cad_mcp.spec import (
 from cad_mcp.storage import ArtifactStore, StorageError
 
 MCP_PATH = "/mcp"
+MESH_PATH = "/mesh"
+MAX_STEP_BYTES = 50 * 1024 * 1024
+STL_CONTENT_TYPE = "model/stl"
 DEFAULT_PORT = 8001
 # Host headers the server answers to (DNS-rebinding protection).
 ALLOWED_HOSTS = ("cad-mcp", "localhost", "127.0.0.1")
@@ -148,7 +153,38 @@ def create_server(store: ArtifactStore, backend: BackendClient) -> CadMCPServer:
     async def health(_: Request) -> JSONResponse:
         return JSONResponse({"status": "ok", "cadquery": cq.__version__})
 
+    @server.custom_route(MESH_PATH, methods=["POST"])
+    async def mesh(request: Request) -> Response:
+        """Body: a STEP file. Reply: its solids as a binary STL (millimetres, fixed tolerance)."""
+        declared = request.headers.get("content-length")
+        if declared is not None and declared.isdigit() and int(declared) > MAX_STEP_BYTES:
+            return _mesh_error(413, f"the STEP file is larger than {MAX_STEP_BYTES} bytes")
+        body = await request.body()
+        if len(body) > MAX_STEP_BYTES:
+            return _mesh_error(413, f"the STEP file is larger than {MAX_STEP_BYTES} bytes")
+        if not body:
+            return _mesh_error(422, "the request body is empty: send the STEP file")
+        try:
+            result = await run_in_threadpool(service.mesh_step, body)
+        except MeshError as exc:
+            return _mesh_error(422, str(exc))
+        x, y, z = result.bbox_mm
+        return Response(
+            result.content,
+            media_type=STL_CONTENT_TYPE,
+            headers={
+                "X-Mesh-Triangles": str(result.triangles),
+                "X-Mesh-Solids": str(result.solids),
+                "X-Mesh-Bbox-Mm": f"{x:.6f},{y:.6f},{z:.6f}",
+                "X-Mesh-Tolerance": f"{MESH_TOLERANCE_MM:g}mm,{MESH_ANGULAR_TOLERANCE_RAD:g}rad",
+            },
+        )
+
     return server
+
+
+def _mesh_error(status: int, message: str) -> JSONResponse:
+    return JSONResponse({"detail": message}, status_code=status)
 
 
 def create_app(store: ArtifactStore, backend: BackendClient) -> Starlette:
